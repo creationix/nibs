@@ -2,6 +2,7 @@
 import { encode, fromTibs, optimize } from '/lib/index.js'
 import { hex, inspect, print } from '/lib/inspect.js'
 import { showListing } from '/listing.js'
+import { editable, tibs } from '/highlight.js'
 
 const $ = id => document.getElementById(id)
 const input = $('input')
@@ -24,6 +25,7 @@ let name = 'document'
 let result = null
 
 const kind = () => document.querySelector('[name=kind]:checked').value
+const repaint = editable(input, () => kind() === 'bytes')
 const view = () => document.querySelector('[name=view]:checked').value
 const setRadio = (group, value) => {
   const radio = document.querySelector(`[name=${group}][value="${CSS.escape(value)}"]`)
@@ -73,6 +75,7 @@ function convert() {
 }
 
 function update() {
+  repaint()
   $('options').hidden = kind() === 'bytes'
   $('kept').hidden = true
   try {
@@ -126,7 +129,9 @@ function show() {
   if (listing) return showListing($('listing'), $('more'), result.bytes, result.root)
   try {
     const whole = text(format)
-    $('output').textContent = whole.length > MAX_SHOWN ? `${whole.slice(0, MAX_SHOWN)}\n… Copy to get the rest` : whole
+    const shown = whole.length > MAX_SHOWN ? `${whole.slice(0, MAX_SHOWN)}\n… Copy to get the rest` : whole
+    if (format === 'tibs' || format === 'json') $('output').innerHTML = tibs(shown)
+    else $('output').textContent = shown
   } catch (error) {
     $('output').textContent = error.message
   }

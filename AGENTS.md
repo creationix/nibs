@@ -43,3 +43,11 @@ Fetch only relevant guides with `curl -fsSL` before the work.
 - https://revision.studio/usage/practices.md for feedback and the code budget.
 - https://revision.studio/usage/changes.md for recent changes since your last check.
 - https://revision.studio/usage/all.md for the full reference on request.
+
+## This project
+
+- `js/` and `lua/` are the libraries, `vscode/` the extension, `site/` the website at nibs.revision.site.
+- `site/lib/` and `site/spec.md` are copies, of `js/` and the README's specification. Change the originals, then run `node scripts/sync-site.mjs`. CI fails if they differ.
+- Tests: `for t in js/tests/test-*.js; do node $t; done` and `npm --prefix vscode test`.
+- The site is mostly text: pinch zoom stays on.
+- To release the extension: set the version in `vscode/package.json`, add its section to `vscode/CHANGELOG.md`, and push the tag `vscode/v<version>`. `.github/workflows/release.yml` does the rest, by trusted publishing. npm (`node/v*` tags) and lit are published by hand.

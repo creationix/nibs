@@ -53,7 +53,6 @@ button:disabled { opacity: 0.5; cursor: default; }
 .intro h1 { font-size: clamp(2.2rem, 6vw, 4rem); letter-spacing: -0.025em; max-width: 14em; margin: 0 0 0.4em; }
 .intro p { font-size: 1.2rem; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
-#try { width: 100%; font-size: 16px; padding: 14px 16px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
 .try .scroll { max-height: 32rem; }
 .pair b { color: var(--number); }
 .pair i { color: var(--navy); font-style: normal; }
@@ -61,6 +60,26 @@ button:disabled { opacity: 0.5; cursor: default; }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 0 48px; }
 .facts p { margin: 0; }
 .foot { max-width: 1040px; margin: 0 auto; padding: 0 20px max(32px, env(safe-area-inset-bottom)); color: var(--soft); font-size: 15px; }
+
+/* Code. An editor is a textarea with clear text over a <pre> that shows it in colour. */
+.comment { color: var(--soft); }
+.key, .hex { color: var(--navy); }
+.string { color: var(--string); }
+.number { color: var(--number); }
+.simple { color: var(--simple); }
+.bytes { color: var(--bytes); }
+.ref, .mark { color: var(--ref); }
+.editor { display: grid; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.editor > * { grid-area: 1 / 1; min-width: 0; margin: 0; border: 0; border-radius: 0; padding: 14px 16px; background: none; font: 16px/1.5 var(--mono); letter-spacing: 0; tab-size: 4; white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-gutter: stable; }
+.editor pre { overflow: hidden; pointer-events: none; }
+.editor textarea { width: 100%; resize: none; overflow: auto; color: transparent; caret-color: var(--ink); }
+.editor textarea::selection { color: transparent; background: color-mix(in srgb, var(--navy) 30%, transparent); }
+.editor:focus-within { outline: 3px solid var(--number); outline-offset: 2px; }
+.editor textarea:focus-visible { outline: 0; }
+#try { height: 100%; }
+.pane .editor { flex: 1; min-height: 14rem; }
+.pane .editor > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pane .editor { position: relative; }
 
 /* A document's bytes */
 .scroll { overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 0; }
@@ -89,8 +108,6 @@ button:disabled { opacity: 0.5; cursor: default; }
 .tabs span { display: block; padding: 9px 13px; font: 600 15px/1.2 var(--sans); border-radius: 5px; cursor: pointer; }
 .tabs :checked + span { background: var(--action); color: #fff; }
 .tabs :focus-visible + span { outline: 3px solid var(--number); outline-offset: 1px; }
-#input { flex: 1; width: 100%; min-height: 14rem; resize: none; font-size: 16px; line-height: 1.5; padding: 14px 16px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
-#input:read-only { color: var(--soft); }
 #options { border: 0; padding: 12px 0 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 15px; }
 #limit { width: 4.5em; font: inherit; font-size: 16px; padding: 2px 6px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
 #kept, .note { color: var(--soft); font-size: 15px; }
@@ -99,7 +116,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 #result { flex: 1; min-height: 0; }
 #output { margin: 0; border: 0; padding: 6px 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
 #more { margin: 10px 16px; }
-.dropping .pane:first-child #input { outline: 3px dashed var(--number); }
+.dropping .editor { outline: 3px dashed var(--number); }
 @media (min-width: 900px) {
   .app { height: 100dvh; display: flex; flex-direction: column; }
   .app .convert { flex: 1; min-height: 0; }

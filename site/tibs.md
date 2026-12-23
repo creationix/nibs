@@ -6,7 +6,7 @@ description: Tibs is the text form of Nibs, a superset of JSON.
 
 Any JSON document is a Tibs document. Tibs adds what Nibs can hold and JSON can't, so a Nibs file can be written as text, edited, and turned back into the same structure.
 
-```js
+```tibs
 {
   "name": "Nibs",
   7: "keys can be any value",
@@ -36,13 +36,13 @@ Any JSON document is a Tibs document. Tibs adds what Nibs can hold and JSON can'
 
 Values that repeat can be stored once. This document says `"color"` and `"apple"` twice:
 
-```js
+```tibs
 [{"color": "red", "fruit": "apple"}, {"color": "green", "fruit": "apple"}]
 ```
 
 With a scope, each is written once and pointed to by its position, counted from zero:
 
-```js
+```tibs
 ([{&0: "red", &1: &2}, {&0: "green", &1: &2}], "color", "fruit", "apple")
 ```
 

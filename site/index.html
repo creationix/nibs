@@ -20,7 +20,7 @@
 
   <section class="try" aria-labelledby="try-title">
     <h2 id="try-title">Type some JSON, see its bytes</h2>
-    <input id="try" spellcheck="false" autocomplete="off" autocapitalize="off" aria-labelledby="try-title" value='{"name":"Nibs","ok":true,"sizes":[1,-2,300],"id":"c0ffee"}'>
+    <textarea id="try" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off" aria-labelledby="try-title">{"name":"Nibs","ok":true,"sizes":[1,-2,300],"id":"c0ffee"}</textarea>
     <p id="size" class="size" role="status"></p>
     <div class="scroll"><table class="listing" id="listing"></table></div>
   </section>
@@ -47,10 +47,10 @@
     <h2>Use it</h2>
     <h3>JavaScript</h3>
     <pre>npm install nibs</pre>
-    <pre>import { encode, decode } from 'nibs'
+    <pre><code class="language-js">import { encode, decode } from 'nibs'
 
 const bytes = encode({ hello: 'world' })
-decode(bytes).hello // values are decoded as you read them</pre>
+decode(bytes).hello // values are decoded as you read them</code></pre>
     <h3>LuaJIT</h3>
     <pre>lit install creationix/nibs</pre>
     <h3>VS Code</h3>
@@ -62,6 +62,7 @@ decode(bytes).hello // values are decoded as you read them</pre>
 import { encode, fromTibs } from '/lib/index.js'
 import { inspect, print } from '/lib/inspect.js'
 import { showListing } from '/listing.js'
+import { editable } from '/highlight.js'
 const input = document.getElementById('try')
 const size = document.getElementById('size')
 function update() {
@@ -77,6 +78,7 @@ function update() {
     size.classList.add('error')
   }
 }
+editable(input)
 input.addEventListener('input', update)
 update()
 document.getElementById('version').textContent = document.querySelector('meta[name="version"]')?.content ?? ''
