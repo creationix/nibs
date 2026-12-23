@@ -1,25 +1,30 @@
 name: Release
 
 # Publishes a GitHub release with the VS Code extension (vscode/), and
-# publishes the extension to the VS Code Marketplace. Either push a tag like
+# publishes the extension to the VS Code Marketplace and Open VSX. Either push a tag like
 # vscode/v0.1.0 that matches vscode/package.json's version, or run this
 # workflow by hand on a branch: it then releases that branch's version and
 # creates the tag itself. The npm and lit packages are published by hand.
 #
-# The Marketplace takes the extension by trusted publishing: GitHub vouches
-# for this workflow, and no token is kept that could expire. The publisher's
-# owner has a policy for it at https://marketplace.visualstudio.com/manage
-# (Trusted Publishing: this repository and the workflow release.yml, with no
-# environment), which is why this job stays in this file under this name.
+# Both take the extension by trusted publishing: GitHub vouches for this
+# workflow, and no token is kept that could expire. Each has a policy for it,
+# naming this repository and the workflow release.yml, with no environment,
+# which is why these jobs stay in this file under this name:
+# https://marketplace.visualstudio.com/manage (Trusted Publishing) and
+# https://open-vsx.org/user-settings/trusted-publishers. Open VSX takes a
+# policy only for an extension it already has, so the first version there is
+# published by hand.
+#
 # Run by hand with a version, the workflow only publishes the extension of
-# that release to the Marketplace: for one whose upload failed.
+# that release to both: for one whose upload failed. A store that already has
+# the version skips it.
 on:
   push:
     tags: ['vscode/v*.*.*']
   workflow_dispatch:
     inputs:
       marketplace:
-        description: Only publish the extension of this release to the Marketplace, as 0.1.0. Empty releases the branch.
+        description: Only publish the extension of this release to the Marketplace and Open VSX, as 0.1.0. Empty releases the branch.
         type: string
         default: ''
 
@@ -108,7 +113,7 @@ jobs:
             --notes-file release/NOTES.md \
             $target $prerelease
 
-  # The extension's upload is a job of its own: once the GitHub release
+  # The upload to each store is a job of its own: once the GitHub release
   # exists (it cannot be made again), a failed upload is retried by
   # re-running this job alone, or by running the workflow by hand with the
   # version. It publishes the file of the GitHub release, so both are the
@@ -142,3 +147,30 @@ jobs:
           # The credential lasts 15 minutes and GitHub's token is exchanged
           # once, so it is asked for here, by the command that publishes.
           npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath "release/nibs-vscode-$VERSION.vsix" --skip-duplicate
+
+  openvsx:
+    name: Open VSX
+    needs: [build, publish]
+    if: ${{ !cancelled() && (inputs.marketplace || needs.publish.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # GitHub's token for this run, which Open VSX exchanges
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          check-latest: true
+      - name: Publish the VS Code extension to Open VSX
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.marketplace || needs.build.outputs.version }}
+        run: |
+          case "$VERSION" in
+            *[!0-9A-Za-z.-]*|'') echo "::error::'$VERSION' is no version"; exit 1 ;;
+            *-*) echo "$VERSION is a prerelease: not published"; exit 0 ;;
+          esac
+          gh release download "vscode/v$VERSION" --repo "$GITHUB_REPOSITORY" --dir release \
+            --pattern "nibs-vscode-$VERSION.vsix" --pattern SHA256SUMS
+          (cd release && sha256sum --check --ignore-missing SHA256SUMS)
+          npx --yes ovsx@1.5.0 publish --trusted-publishing --packagePath "release/nibs-vscode-$VERSION.vsix" --skip-duplicate
