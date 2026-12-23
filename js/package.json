@@ -1,6 +1,6 @@
 {
     "name": "nibs",
-    "version": "2.4.1",
+    "version": "2.4.2",
     "description": "A compact binary format with the shape of JSON, made to be read in place",
     "license": "MIT",
     "homepage": "https://nibs.revision.site/",

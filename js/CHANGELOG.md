@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.2
+
+- Indexed maps of more than 32 KB can be encoded. They threw "There was no winner".
+
 ## 2.4.1
 
 Everything since 2.3.0: 2.4.0 was tagged, but never published to npm.
