@@ -336,7 +336,7 @@ class TrieNode {
     }
 
     /**
-     * @param {(word?:number)=>number} write
+     * @param {(word?:number|bigint)=>number} write
      * @returns {number|undefined}
      */
     serialize(write) {
@@ -352,22 +352,23 @@ class TrieNode {
                 targets[i] = serialized
             }
         }
-        const high = 1 << ((1 << this.power) - 1)
+        // BigInts, as 1 << 31 is negative and wider shifts wrap
+        const high = 1n << BigInt(top)
 
-        let bitfield = 0
+        let bitfield = 0n
         let current = write()
         // Write our own table now
         for (let i = top; i >= 0; i--) {
             /** @type {TriePointer|TrieNode|undefined} */
             const entry = this[i]
             if (!entry) continue
-            bitfield |= 1 << i
+            bitfield |= 1n << BigInt(i)
             if (entry instanceof TrieNode) {
                 const offset = current - targets[i]
                 if (offset >= high) return // overflow
                 current = write(offset)
             } else if (entry instanceof TriePointer) {
-                const target = entry.target
+                const target = BigInt(entry.target)
                 if (target >= high) return // overflow
                 current = write(high | target)
             }
@@ -441,15 +442,11 @@ function encodeHamt(map, optimize = -1) {
                             new BigUint64Array(count)
 
             let i = 0
-            /** @type {(word?:number)=>number} */
+            /** @type {(word?:number|bigint)=>number} */
             const write = word => {
                 if (word !== undefined) {
                     i++
-                    if (index instanceof BigUint64Array) {
-                        index[count - i] = BigInt(word)
-                    } else {
-                        index[count - i] = word
-                    }
+                    index[count - i] = index instanceof BigUint64Array ? BigInt(word) : Number(word)
                 }
                 return (i - 1) * width
             }

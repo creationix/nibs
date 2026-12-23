@@ -98,7 +98,8 @@ function Node:serialize(write)
         ---@type Pointer|Node|nil
         local entry = self[i]
         if entry then
-            bitfield = bor(bitfield, lshift(1, i))
+            -- 1ULL, as lshift(1, 31) is negative and wider shifts wrap
+            bitfield = bor(bitfield, lshift(1ULL, i))
             local mt = getmetatable(entry)
             if mt == Node then
                 local offset = current - targets[i]
@@ -260,7 +261,7 @@ function HamtIndex.walk(read, offset, count, width, key)
         assert(offset < omega)
 
         -- Check if segment is in bitfield
-        local match = lshift(1, segment)
+        local match = lshift(1ULL, segment)
         if band(bitfield, match) == 0 then return end
 
         -- If it is, calculate how many pointers to skip by counting 1s under it.
@@ -278,7 +279,7 @@ function HamtIndex.walk(read, offset, count, width, key)
         end
 
         -- Otherwise it's an internal pointer
-        offset = offset + width + ptr
+        offset = offset + width + assert(tonumber(ptr))
         assert(offset < omega)
     end
 end
