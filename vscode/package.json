@@ -1,0 +1,50 @@
+{
+  "name": "nibs-vscode-ext",
+  "displayName": "Nibs and Tibs",
+  "version": "0.0.4",
+  "repository": "https://github.com/creationix/nibs-ext",
+  "publisher": "creationix",
+  "icon": "nibs-logo-256.png",
+  "type": "module",
+  "engines": {
+    "vscode": "^1.40.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "tibs",
+        "aliases": [
+          "tibs"
+        ],
+        "extensions": [
+          ".tibs"
+        ],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "tibs-injection"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "tibs",
+        "scopeName": "source.tibs",
+        "path": "tibs.tmlanguage.json"
+      },
+      {
+        "language": "tibs-injection",
+        "scopeName": "markdown.tibs.codeblock",
+        "path": "./codeblock.json",
+        "injectTo": [
+          "text.html.markdown"
+        ],
+        "embeddedLanguages": {
+          "meta.embedded.block.tibs": "tibs"
+        }
+      }
+    ]
+  }
+}
