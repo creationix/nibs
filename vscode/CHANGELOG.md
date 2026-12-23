@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Indexed maps (`{#…}`) of more than 32 KB can be saved. They were refused with "There was no winner".
+
 ## 0.1.0
 
 - Binary `.nibs` files open in an inspector that shows what each byte is.

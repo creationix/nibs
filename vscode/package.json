@@ -2,7 +2,7 @@
   "name": "nibs-vscode-ext",
   "displayName": "Nibs and Tibs",
   "description": "View and edit binary Nibs documents, and highlighting for Tibs, their text format.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "creationix",
   "license": "MIT",
   "homepage": "https://nibs.revision.site/",

@@ -1,6 +1,6 @@
 return {
     name = "creationix/nibs",
-    version = "2.2.0",
+    version = "2.2.1",
     dependencies = {},
     description = "Nibs and Tibs serialization formats.",
     tags = { "lua", "lit", "luvit", "tibs", "nibs", "serialization" },
