@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nibs converter and viewer</title>
+<meta name="description" content="Convert between JSON, Tibs and Nibs, and see what every byte is. Runs in your browser.">
+</head>
+<body class="app">
+<header class="bar">
+  <a class="brand" href="/"><img src="/icons/64.png" alt="" width="32" height="32">Nibs</a>
+  <nav><a href="/convert" aria-current="page">Converter</a><a href="/spec.md">Spec</a><a href="/tibs.md">Tibs</a><a href="https://github.com/creationix/nibs">GitHub</a></nav>
+</header>
+<main class="convert" id="drop">
+  <h1 class="hidden">Nibs converter and viewer</h1>
+  <section class="pane" aria-label="Input">
+    <div class="tools">
+      <div class="tabs" role="radiogroup" aria-label="Input format">
+        <label><input type="radio" name="kind" value="text" checked><span>JSON or Tibs</span></label>
+        <label><input type="radio" name="kind" value="bytes"><span>Nibs bytes</span></label>
+      </div>
+      <button type="button" id="open">Open file…</button>
+      <input type="file" id="file" hidden>
+    </div>
+    <textarea id="input" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Document"></textarea>
+    <fieldset id="options">
+      <label><input type="checkbox" id="refs"> Store repeats once</label>
+      <label><input type="checkbox" id="indexes"> Index lists and maps of <input type="number" id="limit" min="1" value="12" inputmode="numeric" aria-label="Smallest size to index"> or more</label>
+      <span id="kept" hidden>This document has its own refs or indexes, so it's encoded as written.</span>
+    </fieldset>
+  </section>
+  <section class="pane" aria-label="Output">
+    <div class="tools">
+      <div class="tabs" role="radiogroup" aria-label="Output format">
+        <label><input type="radio" name="view" value="listing" checked><span>Bytes</span></label>
+        <label><input type="radio" name="view" value="tibs"><span>Tibs</span></label>
+        <label><input type="radio" name="view" value="json"><span>JSON</span></label>
+        <label><input type="radio" name="view" value="hex"><span>Hex</span></label>
+        <label><input type="radio" name="view" value="base64"><span>Base64</span></label>
+      </div>
+      <button type="button" id="copy">Copy</button>
+      <button type="button" id="save">Save .nibs</button>
+      <button type="button" id="share">Copy link</button>
+    </div>
+    <p id="status" class="size" role="status"></p>
+    <div class="scroll" id="result">
+      <table class="listing" id="listing"></table>
+      <button type="button" id="more" hidden>Show more</button>
+      <pre id="output" hidden></pre>
+    </div>
+    <label id="resolve-row" class="note" hidden><input type="checkbox" id="resolve"> Replace refs with their values</label>
+    <p id="lossy" class="note" hidden>JSON has no bytes, nan or infinities, and only string keys: bytes become hex strings, and nan and the infinities become null.</p>
+  </section>
+</main>
+<script type="module" src="/convert.js"></script>
+</body>
+</html>

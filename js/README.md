@@ -49,3 +49,16 @@ const hello = decoded.hello
 ### Lazy Reading
 
 The JS implementation of nibs takes advantage getter functions to make objects and arrays appear like normal, but only decode when properties are actually read.  It will cache the result as you traverse an object and replace the getter with the decoded value.
+
+### Inspecting Documents
+
+`nibs/inspect.js` reads a document as it is laid out in bytes. It keeps what plain JavaScript values have no place for: refs, indexes, offsets, and keys that aren't strings.
+
+```js
+import { inspect, print, rows } from 'nibs/inspect.js'
+
+const root = inspect(encoded)
+print(root) // Tibs, with refs and indexes as they are
+print(root, { format: 'json' }) // JSON, with refs resolved
+for (const row of rows(root)) console.log(row.start, row.label, row.text)
+```

@@ -58,7 +58,7 @@
 					"name": "punctuation.separator.scope.tibs"
 				},
 				{
-					"match": "[^\\s\\]]",
+					"match": "[^\\s\\)]",
 					"name": "invalid.illegal.expected-scope-separator.tibs"
 				}
 			]
@@ -90,7 +90,7 @@
 					"name": "constant.character.bytes.hex.tibs"
 				},
 				{
-					"match": "[^0-9a-fA-F ]",
+					"match": "[^0-9a-fA-F\\s]",
 					"name": "invalid.illegal.unrecognized-bytes.tibs"
 				}
 			]
@@ -134,7 +134,7 @@
             "name": "entity.name.ref.tibs"
         },
 		"object": {
-			"begin": "\\{",
+			"begin": "\\{\\#?",
 			"beginCaptures": {
 				"0": {
 					"name": "punctuation.definition.dictionary.begin.tibs"

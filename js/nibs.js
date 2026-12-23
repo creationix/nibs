@@ -865,6 +865,7 @@ function findRefs(doc) {
             return
         }
         objects.set(val, true)
+        if (ArrayBuffer.isView(val) || val instanceof ArrayBuffer) return
         if (Array.isArray(val)) {
             for (const v of val) {
                 walk(v)
@@ -911,7 +912,7 @@ export function optimize(doc, indexLimit = 12, refs = undefined, skipRefCheck = 
         return ref
     }
     const t = typeof (doc)
-    if (t !== "object" || !doc) return doc
+    if (t !== "object" || !doc || ArrayBuffer.isView(doc) || doc instanceof ArrayBuffer) return doc
     let count
     if (Array.isArray(doc)) {
         count = doc.length

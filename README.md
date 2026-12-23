@@ -40,7 +40,10 @@ There is also a [proposal to add a textual representation that is a superset of 
 
 - [JavaScript](js/README.md)
 - [LuaJit](lua/README.md)
+- [VS Code extension](vscode/README.md)
 - Go (coming soon)
+
+There is a website at [nibs.revision.site](https://nibs.revision.site/), with an [online converter and viewer](https://nibs.revision.site/convert).
 
 ## Binary Nibs Format Specification
 
@@ -185,7 +188,7 @@ enum SubType {
 These are simple indeed to encode.
 
 ```lua
-20 --> Simple(1)
+20 --> Simple(0)
 --> false
 
 21 --> Simple(1)
@@ -266,7 +269,7 @@ b6 --> List(6)
 
 ### Map
 
-Map is the same, except the items are considered alternatinv keys and values.  Lookup by key is O(2n).
+Map is the same, except the items are considered alternating keys and values.  Lookup by key is O(2n).
 
 ```lua
 cb --> Map(11)
@@ -401,8 +404,8 @@ The `ref` type is used to reference into a userspace table of values.  The table
 
 Typically this is the outermost value in a nibs document so that all data can reuse the same refs array.
 
-This is encoded like array, except it's semantic meaning is special.  All entries except for the
-last store the values of referenced values and the last entry can then reference them by index.
+This is encoded like array, except its semantic meaning is special.  The wrapped value comes first, then an index and the
+referenced values.  Refs inside the wrapped value point to them by position.
 
 For example, consider the following value:
 
@@ -424,12 +427,10 @@ Then the encoded value would look more like this with the refs applied.
 
 ```js
 // encoding with refs and refsscope
-RefScope(
-  "color", "fruits", "apple",
-  [ { &0: "red", &1: [&2, "strawberry"] },
-    { &0: "green", &1: [&2] },
-    { &0: "yellow", &1: [&2, "banana"] } ]
-)
+([ { &0: "red", &1: [&2, "strawberry"] },
+   { &0: "green", &1: [&2] },
+   { &0: "yellow", &1: [&2, "banana"] } ],
+ "color", "fruits", "apple")
 ```
 
 In this example, the refs table overhead is:
@@ -458,53 +459,43 @@ In this example, the refs table overhead is:
 Another example is encoding `[4,2,3,1]` using the refs `[1,2,3,4]`
 
 ```lua
-fc 0f --> Ref-8(15)
+fc 0e --> Scope-8(14)
+  b4 --> List(4)
+    33 --> Ref(3) -> 4
+    31 --> Ref(1) -> 2
+    32 --> Ref(2) -> 3
+    30 --> Ref(0) -> 1
   14 --> ArrayIndex(width=1,count=4)
     00 --> Pointer(0) -> 1
     01 --> Pointer(1) -> 2
     02 --> Pointer(2) -> 3
     03 --> Pointer(3) -> 4
-    04 --> Pointer(4) -> value
   02 --> ZigZag(2) = 1
   04 --> ZigZag(4) = 2
   06 --> ZigZag(6) = 3
   08 --> ZigZag(8) = 4
-  b4 --> List(4)
-    33 --> Ref(3) -> Pointer(8) -> 4
-    31 --> Ref(1) -> Pointer(6) -> 2
-    32 --> Ref(2) -> Pointer(7) -> 3
-    30 --> Ref(0) -> Pointer(5) -> 1
---> RefScope(1,2,3,4,[&3,&1,&2,&0])
+--> ([&3,&1,&2,&0],1,2,3,4)
 ```
 
 Note that refs are always zero indexed even if your language normally starts indices at 1.
 
 ```lua
-fb --> Ref(11)
-  13 --> ArrayIndex(width=1,count=2)
-    00 --> Pointer(0) -> "dead"
-    03 --> Pointer(6) -> "beef"
-    06 --> Pointer(6) -> value
-  a2 --> HexString(2)
-    dead
-  a2 --> HexString(2)
-    beef
+fa --> Scope(10)
   31 --> Ref(1) -> "beef"
---> RefScope("dead","beef",&1)
+  12 --> ArrayIndex(width=1,count=2)
+    00 --> Pointer(0) -> "dead"
+    03 --> Pointer(3) -> "beef"
+  a2 --> HexString(2)
+    de ad
+  a2 --> HexString(2)
+    be ef
+--> (&1,"dead","beef")
 ```
 
 The larger ref example from above would be encoded like this:
 
 ```lua
-fc 4f --> Ref-8(79)
-  14 --> ArrayIndex(width=1,count=3)
-    00 --> Ptr(0)
-    06 --> Ptr(6)
-    0d --> Ptr(13)
-    13 --> Ptr(19)
-  95636f6c6f72 --> "color"
-  96667275697473 --> "fruits"
-  956170706c65 --> "apple"
+fc 4e --> Scope-8(78)
   bc 35 --> List-8(53)
     cc 14 --> Map-8(20)
       30 --> Ref(0)
@@ -526,4 +517,11 @@ fc 4f --> Ref-8(79)
       b8 --> List(8)
         32 --> Ref(2)
         9662616e616e61 --> "banana"
+  13 --> ArrayIndex(width=1,count=3)
+    00 --> Pointer(0) -> "color"
+    06 --> Pointer(6) -> "fruits"
+    0d --> Pointer(13) -> "apple"
+  95636f6c6f72 --> "color"
+  96667275697473 --> "fruits"
+  956170706c65 --> "apple"
 ```

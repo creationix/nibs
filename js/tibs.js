@@ -4,11 +4,17 @@ import { isRef, isScope, isIndexed } from "./symbols.js"
  * Decode a tibs value to native JS values.
  * @param {string} str input tibs encoded string (JSON superset)
  * @param {string} filename optional filename for error messages
+ * @param {boolean} whole reject anything after the value, which is ignored otherwise
  */
-export function decode(str, filename = '(string)') {
+export function decode(str, filename = '(string)', whole = false) {
     if (typeof str !== 'string') throw new Error("String expected to Tibs.decode")
     let offset = 0
-    return decodeAny()
+    const result = decodeAny()
+    if (whole && /\S/.test(str.slice(offset))) {
+        nextToken()
+        syntaxError()
+    }
+    return result
 
     /** @returns {never} */
     function syntaxError() {

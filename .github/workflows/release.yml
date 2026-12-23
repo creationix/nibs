@@ -1,0 +1,144 @@
+name: Release
+
+# Publishes a GitHub release with the VS Code extension (vscode/), and
+# publishes the extension to the VS Code Marketplace. Either push a tag like
+# vscode/v0.1.0 that matches vscode/package.json's version, or run this
+# workflow by hand on a branch: it then releases that branch's version and
+# creates the tag itself. The npm and lit packages are published by hand.
+#
+# The Marketplace takes the extension by trusted publishing: GitHub vouches
+# for this workflow, and no token is kept that could expire. The publisher's
+# owner has a policy for it at https://marketplace.visualstudio.com/manage
+# (Trusted Publishing: this repository and the workflow release.yml, with no
+# environment), which is why this job stays in this file under this name.
+# Run by hand with a version, the workflow only publishes the extension of
+# that release to the Marketplace: for one whose upload failed.
+on:
+  push:
+    tags: ['vscode/v*.*.*']
+  workflow_dispatch:
+    inputs:
+      marketplace:
+        description: Only publish the extension of this release to the Marketplace, as 0.1.0. Empty releases the branch.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    if: ${{ !inputs.marketplace }}
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          check-latest: true
+      - uses: actions/checkout@v4
+      - name: Check the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          expected=$(node -p 'require("./vscode/package.json").version')
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version="${GITHUB_REF_NAME#vscode/v}"
+            if [ "$version" != "$expected" ]; then
+              echo "::error::tag $GITHUB_REF_NAME doesn't match vscode/package.json version $expected"
+              exit 1
+            fi
+          else
+            version="$expected"
+            if gh release view "vscode/v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "::error::vscode/v$version is already released; bump the version in vscode/package.json"
+              exit 1
+            fi
+          fi
+          if ! grep -qxF "## $version" vscode/CHANGELOG.md; then
+            echo "::error::vscode/CHANGELOG.md has no section for $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Test
+        run: |
+          for test in js/tests/test-*.js; do node "$test"; done
+          npm --prefix vscode test
+      - name: Package the extension
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir release
+          (cd vscode && npx --yes @vscode/vsce@4.1.1 package --no-dependencies --out "../release/nibs-vscode-$VERSION.vsix")
+          # The release's notes are this version's section of the changelog.
+          awk -v v="## $VERSION" '$0 == v { on = 1; next } /^## / { on = 0 } on' vscode/CHANGELOG.md > release/NOTES.md
+          (cd release && sha256sum "nibs-vscode-$VERSION.vsix" > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          prerelease=""
+          case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
+          # A pushed tag already exists; a manual run creates it at this commit.
+          if [ "$GITHUB_REF_TYPE" = tag ]; then target="--verify-tag"; else target="--target $GITHUB_SHA"; fi
+          gh release create "vscode/v$VERSION" "release/nibs-vscode-$VERSION.vsix" release/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "VS Code extension $VERSION" \
+            --notes-file release/NOTES.md \
+            $target $prerelease
+
+  # The extension's upload is a job of its own: once the GitHub release
+  # exists (it cannot be made again), a failed upload is retried by
+  # re-running this job alone, or by running the workflow by hand with the
+  # version. It publishes the file of the GitHub release, so both are the
+  # same bytes, and a version already there is skipped.
+  marketplace:
+    name: Marketplace
+    needs: [build, publish]
+    if: ${{ !cancelled() && (inputs.marketplace || needs.publish.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # GitHub's token for this run, which the Marketplace exchanges
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          check-latest: true
+      - name: Publish the VS Code extension to the Marketplace
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.marketplace || needs.build.outputs.version }}
+        run: |
+          case "$VERSION" in
+            *[!0-9A-Za-z.-]*|'') echo "::error::'$VERSION' is no version"; exit 1 ;;
+            # The Marketplace takes no prerelease versions.
+            *-*) echo "$VERSION is a prerelease: not published"; exit 0 ;;
+          esac
+          gh release download "vscode/v$VERSION" --repo "$GITHUB_REPOSITORY" --dir release \
+            --pattern "nibs-vscode-$VERSION.vsix" --pattern SHA256SUMS
+          (cd release && sha256sum --check --ignore-missing SHA256SUMS)
+          # The credential lasts 15 minutes and GitHub's token is exchanged
+          # once, so it is asked for here, by the command that publishes.
+          npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath "release/nibs-vscode-$VERSION.vsix" --skip-duplicate

@@ -1,22 +1,43 @@
 {
   "name": "nibs-vscode-ext",
   "displayName": "Nibs and Tibs",
-  "version": "0.0.4",
-  "repository": "https://github.com/creationix/nibs-ext",
+  "description": "View and edit binary Nibs documents, and highlighting for Tibs, their text format.",
+  "version": "0.1.0",
   "publisher": "creationix",
+  "license": "MIT",
+  "homepage": "https://nibs.revision.site/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/creationix/nibs.git",
+    "directory": "vscode"
+  },
+  "bugs": "https://github.com/creationix/nibs/issues",
   "icon": "nibs-logo-256.png",
-  "type": "module",
   "engines": {
-    "vscode": "^1.40.0"
+    "vscode": "^1.75.0"
   },
   "categories": [
-    "Programming Languages"
+    "Programming Languages",
+    "Visualization"
+  ],
+  "keywords": [
+    "nibs",
+    "tibs",
+    "json",
+    "binary",
+    "serialization"
+  ],
+  "main": "./dist/extension.js",
+  "browser": "./dist/extension.js",
+  "activationEvents": [
+    "onFileSystem:nibs-tibs"
   ],
   "contributes": {
     "languages": [
       {
         "id": "tibs",
         "aliases": [
+          "Tibs",
           "tibs"
         ],
         "extensions": [
@@ -32,7 +53,7 @@
       {
         "language": "tibs",
         "scopeName": "source.tibs",
-        "path": "tibs.tmlanguage.json"
+        "path": "./tibs.tmlanguage.json"
       },
       {
         "language": "tibs-injection",
@@ -45,6 +66,67 @@
           "meta.embedded.block.tibs": "tibs"
         }
       }
-    ]
+    ],
+    "customEditors": [
+      {
+        "viewType": "nibs.inspector",
+        "displayName": "Nibs Inspector",
+        "selector": [
+          {
+            "filenamePattern": "*.nibs"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "commands": [
+      {
+        "command": "nibs.openAsTibs",
+        "title": "Open as Tibs",
+        "category": "Nibs",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "nibs.saveAsNibs",
+        "title": "Save as Nibs…",
+        "category": "Nibs"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "nibs.openAsTibs",
+          "when": "resourceExtname == .nibs",
+          "group": "navigation"
+        },
+        {
+          "command": "nibs.saveAsNibs",
+          "when": "resourceExtname == .tibs || resourceExtname == .json",
+          "group": "7_modification"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "nibs.openAsTibs",
+          "when": "activeCustomEditorId == nibs.inspector",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "nibs.openAsTibs",
+          "when": "activeCustomEditorId == nibs.inspector"
+        },
+        {
+          "command": "nibs.saveAsNibs",
+          "when": "resourceScheme != nibs-tibs && editorLangId =~ /^(tibs|json)$/"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "npx --yes esbuild@0.25.10 src/extension.js --bundle --format=cjs --platform=neutral --target=es2022 --external:vscode --outfile=dist/extension.js",
+    "test": "npm run build && node test/extension.cjs",
+    "vscode:prepublish": "npm run build"
   }
 }

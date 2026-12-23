@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nibs: JSON's shape, in bytes you can read in place</title>
+<meta name="description" content="A compact binary format with the shape of JSON, made to be read in place.">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="/"><img src="/icons/64.png" alt="" width="32" height="32">Nibs</a>
+  <nav><a href="/convert">Converter</a><a href="/spec.md">Spec</a><a href="/tibs.md">Tibs</a><a href="https://github.com/creationix/nibs">GitHub</a></nav>
+</header>
+<main class="home">
+  <section class="intro">
+    <h1>JSON's shape, in bytes you can read in place</h1>
+    <p>Nibs is a binary format for the values JSON has, and a few it lacks. Lengths come first, so a reader can step over what it doesn't need and go straight to what it does.</p>
+    <p class="actions"><a class="button" href="/convert">Convert a document</a> <a href="/spec.md">Read the spec</a></p>
+  </section>
+
+  <section class="try" aria-labelledby="try-title">
+    <h2 id="try-title">Type some JSON, see its bytes</h2>
+    <input id="try" spellcheck="false" autocomplete="off" autocapitalize="off" aria-labelledby="try-title" value='{"name":"Nibs","ok":true,"sizes":[1,-2,300],"id":"c0ffee"}'>
+    <p id="size" class="size" role="status"></p>
+    <div class="scroll"><table class="listing" id="listing"></table></div>
+  </section>
+
+  <section>
+    <h2>One rule for every value</h2>
+    <p>Each value starts with a pair of numbers. The first four bits are the type. The next four are a small number, or say that a bigger one follows in 1, 2, 4 or 8 bytes.</p>
+    <pre class="pair"><b>xxxx</b> <i>yyyy</i>
+<b>xxxx</b> 1100 <i>yyyyyyyy</i>
+<b>xxxx</b> 1101 <i>yyyyyyyy yyyyyyyy</i>
+<b>xxxx</b> 1110 <i>… 4 bytes</i>
+<b>xxxx</b> 1111 <i>… 8 bytes</i></pre>
+    <p>For a number, the second part is the value itself. For strings, bytes, lists and maps, it's the length of what follows.</p>
+  </section>
+
+  <section class="facts">
+    <div><h3>Lookups that skip</h3><p>Large lists can carry an index of pointers, and large maps a hash trie, so finding one entry doesn't mean reading them all.</p></div>
+    <div><h3>Repeats stored once</h3><p>A scope holds values that come up often. Everywhere else, a reference of a byte or two stands for them.</p></div>
+    <div><h3>More than JSON</h3><p>Raw bytes, exact 64-bit integers, infinities and nan, and maps with keys of any type.</p></div>
+    <div><h3>A text form too</h3><p><a href="/tibs.md">Tibs</a> is JSON with a little more syntax. It writes down everything a Nibs file holds.</p></div>
+  </section>
+
+  <section>
+    <h2>Use it</h2>
+    <h3>JavaScript</h3>
+    <pre>npm install nibs</pre>
+    <pre>import { encode, decode } from 'nibs'
+
+const bytes = encode({ hello: 'world' })
+decode(bytes).hello // values are decoded as you read them</pre>
+    <h3>LuaJIT</h3>
+    <pre>lit install creationix/nibs</pre>
+    <h3>VS Code</h3>
+    <p>The <a href="https://marketplace.visualstudio.com/items?itemName=creationix.nibs-vscode-ext">Nibs and Tibs extension</a> highlights Tibs in files and in Markdown.</p>
+  </section>
+</main>
+<footer class="foot">Made by <a href="https://creationix.com">Tim Caswell</a>. MIT licensed. <span id="version"></span></footer>
+<script type="module">
+import { encode, fromTibs } from '/lib/index.js'
+import { inspect, print } from '/lib/inspect.js'
+import { showListing } from '/listing.js'
+const input = document.getElementById('try')
+const size = document.getElementById('size')
+function update() {
+  try {
+    const bytes = encode(fromTibs(input.value, 'input', true))
+    const root = inspect(bytes)
+    const json = new TextEncoder().encode(print(root, { format: 'json', width: 0 })).length
+    showListing(document.getElementById('listing'), null, bytes, root)
+    size.textContent = `${json} bytes as JSON, ${bytes.length} as Nibs`
+    size.classList.remove('error')
+  } catch (error) {
+    size.textContent = error.message
+    size.classList.add('error')
+  }
+}
+input.addEventListener('input', update)
+update()
+document.getElementById('version').textContent = document.querySelector('meta[name="version"]')?.content ?? ''
+</script>
+</body>
+</html>

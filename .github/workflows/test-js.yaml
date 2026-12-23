@@ -12,14 +12,9 @@ jobs:
       - run: echo "💡 The ${{ github.repository }} repository has been cloned to the runner."
       - run: echo "🖥️ The workflow is now ready to test your code on the runner."
       - name: Run tests
-        run: |
-          cd js && npm i
-          node tests/test-docs.js
-          node tests/test-text-format.js
-          node tests/test-nibs-encoder.js
-          node tests/test-nibs-decoder.js
-          node tests/test-nibs-utils.js
-          node tests/test-cycles.js
-          node tests/test-lazy-object.js
-          node tests/test-xxhash.js
+        run: for test in js/tests/test-*.js; do node "$test"; done
+      - name: Check that the site's copies are current
+        run: node scripts/sync-site.mjs --check
+      - name: Test the VS Code extension
+        run: npm --prefix vscode test
       - run: echo "🍏 This job's status is ${{ job.status }}."

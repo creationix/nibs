@@ -1,0 +1,14 @@
+{
+  "name": "Nibs",
+  "description": "A compact binary format with the shape of JSON, and a converter for it.",
+  "id": "/",
+  "scope": "/",
+  "start_url": "/convert",
+  "display": "standalone",
+  "theme_color": "#f6f9fd",
+  "background_color": "#f6f9fd",
+  "icons": [
+    { "src": "/icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

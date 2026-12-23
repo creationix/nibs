@@ -11,7 +11,8 @@ declare module "nibs" {
     // Convert Objects back to maps and assume integers are integers and boolean is boolean.
     export function toMap(obj: object): Map<any, any>
     // Parse a JSON or Tibs string with optional filename for error messages
-    export function fromTibs(tibs: string, filename?: string): any
+    // With whole, anything after the value is an error instead of being ignored
+    export function fromTibs(tibs: string, filename?: string, whole?: boolean): any
     // Encode a JS value to a Tibs string
     export function toTibs(val: any): string
     export function xxh64(input: string | Buffer, seed?: bigint | null | undefined): bigint

@@ -25,3 +25,11 @@ assert.throws(() => Nibs.encode(2n ** 63n), RangeError)
 assert.equal(Nibs.decode(Nibs.encode(-(2n ** 63n))), -(2n ** 63n))
 assert.equal(Nibs.decode(Nibs.encode(1e20)), 1e20)
 assert.equal(Nibs.decode(Nibs.encode(-Infinity)), -Infinity)
+
+// Optimizing leaves bytes as bytes
+assert.equal(Nibs.toTibs(Nibs.optimize(Nibs.fromTibs('[<deadbeef>,1]'))), '[<deadbeef>,1]')
+
+// A whole text holds one value
+assert.equal(Nibs.fromTibs(' 1 \n', 'a', true), 1)
+assert.equal(Nibs.fromTibs('1 2'), 1)
+assert.throws(() => Nibs.fromTibs('1 2', 'a', true), /"2" at a:1:3/)
