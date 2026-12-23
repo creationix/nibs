@@ -1,4 +1,4 @@
-<!-- From https://revision.studio/usage.md, version 59a4cf15. -->
+<!-- From https://revision.studio/usage.md, version 56a38591. -->
 ## This studio
 
 revision.studio is Tim Caswell's personal studio: every project is his own game or app, made with his coding agents. revision serves them.
@@ -31,7 +31,7 @@ Fetch only relevant guides with `curl -fsSL` before the work.
 - https://revision.studio/usage/preview.md for sessions, sign-in, worktrees and verification.
 - https://revision.studio/usage/cloud.md for short-lived sessions with `--once`.
 - https://revision.studio/usage/config.md for public files and configuration.
-- https://revision.studio/usage/deploy.md before publishing, and for store builds and VS Code extensions.
+- https://revision.studio/usage/deploy.md before publishing, and for store builds, VS Code extensions and npm packages.
 - https://revision.studio/usage/build.md for TypeScript, JSX, Markdown and versions.
 - https://revision.studio/usage/offline.md for service workers, safe updates and older projects.
 - https://revision.studio/usage/phone.md for touch and installation.
