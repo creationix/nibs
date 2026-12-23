@@ -1,4 +1,3 @@
-import { inspect } from 'node:util'
 import { xxh64 } from "./xxhash64.js"
 import { isRef, isScope, isIndexed } from "./symbols.js"
 
@@ -187,7 +186,7 @@ function encodeScope(val) {
         index = new BigUint64Array(offsets.map(num => BigInt(num)))
     }
 
-    const [indexLen, ...indexPair] = encodePair(width, index.byteLength)
+    const [indexLen, ...indexPair] = encodePair(width, index.length)
     totalLen += valueLen + indexLen + index.byteLength
 
     const [len, ...pair] = encodePair(SCOPE, totalLen)
@@ -228,7 +227,7 @@ function encodeArray(val) {
         index = new BigUint64Array(offsets.map(num => BigInt(num)))
     }
 
-    const [indexLen, ...indexPair] = encodePair(width, index.byteLength)
+    const [indexLen, ...indexPair] = encodePair(width, index.length)
     totalLen += indexLen + index.byteLength
 
     const [len, ...pair] = encodePair(ARRAY, totalLen)
@@ -475,12 +474,14 @@ function encodeHamt(map, optimize = -1) {
 function encodeAny(val) {
     const type = typeof (val)
     if (type === "number") {
-        if (val !== val || val === Infinity || val === -Infinity || Math.floor(val) !== val) {
+        // Whole numbers outside the i64 range are floats too: a zigzag integer can't hold them.
+        if (Math.floor(val) !== val || val >= 0x8000000000000000 || val < -0x8000000000000000) {
             return encodeFloat(val)
         }
         return encodePair(ZIGZAG, bigzigzagEncode(BigInt(val)))
     }
     if (type === "bigint") {
+        if (BigInt.asIntN(64, val) !== val) throw new RangeError(`Integer out of 64-bit range: ${val}`)
         return encodePair(ZIGZAG, bigzigzagEncode(val))
     }
     if (type == "string") {
@@ -566,7 +567,7 @@ function decodePair(data, offset) {
  */
 function skip(data, offset) {
     const { little, big, newoffset } = decodePair(data, offset)
-    return little <= 8 ? newoffset : newoffset + Number(big)
+    return little < 8 ? newoffset : newoffset + Number(big)
 }
 
 /**

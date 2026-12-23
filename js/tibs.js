@@ -230,15 +230,13 @@ export function decode(str, filename = '(string)') {
     function decodeRef() {
         offset++ // Skip ampersand
 
+        const start = offset
         let ref = 0
-        for (; ;) {
-            const c = nextToken()
-            if (c >= '0' && c <= '9') {
-                ref = ref * 10 + c.charCodeAt(0) - 48
-                offset++
-            }
-            break
+        while (str[offset] >= '0' && str[offset] <= '9') {
+            ref = ref * 10 + str.charCodeAt(offset) - 48
+            offset++
         }
+        if (offset === start) syntaxError()
         const obj = {}
         Object.defineProperty(obj, isRef, { value: ref })
         return obj
