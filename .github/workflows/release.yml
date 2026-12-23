@@ -1,28 +1,39 @@
 name: Release
 
-# Publishes a GitHub release with the VS Code extension (vscode/), and
-# publishes the extension to the VS Code Marketplace and Open VSX. Either push
-# a tag like vscode/v0.1.0 that matches vscode/package.json's version, or run
-# this workflow by hand on a branch: it then releases that branch's version
-# and creates the tag itself. The npm and lit packages are published by hand.
+# Releases the VS Code extension (vscode/), to the VS Code Marketplace and Open
+# VSX, or the npm package (js/), to npm, each with a GitHub release that holds
+# the published file. They have versions of their own, so a run releases one:
 #
-# Both stores take the extension by trusted publishing: GitHub vouches for
-# this workflow, and no token is kept that could expire. Each has a policy
-# naming this repository and the workflow release.yml, with no environment:
-# https://marketplace.visualstudio.com/manage (Trusted Publishing) and
-# https://open-vsx.org/user-settings/trusted-publishers. Open VSX registers
-# each extension on its own, and only one it already has.
+# - Push a tag that matches its package.json's version: vscode/v0.1.0 for the
+#   extension, node/v2.4.1 for the npm package.
+# - Or run this workflow by hand on a branch and choose the package: it then
+#   releases that branch's version and creates the tag itself.
+# - Or run it by hand with a version, for a release whose upload failed: it
+#   only publishes that release's file. A store that has it already skips it.
+#   gh workflow run release.yml -f version=0.1.0
+#   gh workflow run release.yml -f package=npm -f version=2.4.1
 #
-# Run by hand with a version, the workflow only publishes that release's
-# extension to both stores, for one whose upload failed:
-# gh workflow run release.yml -f version=0.1.0
+# The lit package is published by hand.
+#
+# All three take it by trusted publishing: GitHub vouches for this workflow, and
+# no token is kept that could expire. Each has a policy naming this repository
+# and the workflow release.yml, with no environment:
+# https://marketplace.visualstudio.com/manage (Trusted Publishing),
+# https://open-vsx.org/user-settings/trusted-publishers, which registers each
+# extension on its own, and only one it already has, and
+# https://www.npmjs.com/package/nibs/access (Trusted Publisher).
 on:
   push:
-    tags: ['vscode/v*.*.*']
+    tags: ['vscode/v*.*.*', 'node/v*.*.*']
   workflow_dispatch:
     inputs:
+      package:
+        description: What to release
+        type: choice
+        options: [vscode, npm]
+        default: vscode
       version:
-        description: Only publish the extension of this release to both stores, as 0.1.0. Empty releases the branch.
+        description: Only publish the file of this release, as 0.1.0. Empty releases the branch.
         type: string
         default: ''
 
@@ -36,6 +47,10 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      title: ${{ steps.version.outputs.title }}
+    env:
+      PACKAGE: ${{ (startsWith(github.ref, 'refs/tags/node/') || inputs.package == 'npm') && 'npm' || 'vscode' }}
     steps:
       - uses: actions/setup-node@v7
         with:
@@ -47,38 +62,42 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          expected=$(node -p 'require("./vscode/package.json").version')
+          case "$PACKAGE" in
+            npm) dir=js prefix=node/v title="npm package" ;;
+            vscode) dir=vscode prefix=vscode/v title="VS Code extension" ;;
+          esac
+          version=$(node -p "require('./$dir/package.json').version")
+          tag="$prefix$version"
           if [ "$GITHUB_REF_TYPE" = tag ]; then
-            version="${GITHUB_REF_NAME#vscode/v}"
-            if [ "$version" != "$expected" ]; then
-              echo "::error::tag $GITHUB_REF_NAME doesn't match vscode/package.json version $expected"
+            if [ "$GITHUB_REF_NAME" != "$tag" ]; then
+              echo "::error::tag $GITHUB_REF_NAME doesn't match $dir/package.json version $version"
               exit 1
             fi
-          else
-            version="$expected"
-            if gh release view "vscode/v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              echo "::error::vscode/v$version is already released; bump the version in vscode/package.json"
-              exit 1
-            fi
-          fi
-          if ! grep -qxF "## $version" vscode/CHANGELOG.md; then
-            echo "::error::vscode/CHANGELOG.md has no section for $version"
+          elif gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::$tag is already released; bump the version in $dir/package.json"
             exit 1
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # The release's notes are this version's section of the changelog.
+          if ! grep -qxF "## $version" "$dir/CHANGELOG.md"; then
+            echo "::error::$dir/CHANGELOG.md has no section for $version"
+            exit 1
+          fi
+          mkdir release
+          awk -v v="## $version" '$0 == v { on = 1; next } /^## / { on = 0 } on' "$dir/CHANGELOG.md" > release/NOTES.md
+          { echo "version=$version"; echo "tag=$tag"; echo "title=$title $version"; } >> "$GITHUB_OUTPUT"
       - name: Test
         run: |
           for test in js/tests/test-*.js; do node "$test"; done
           npm --prefix vscode test
-      - name: Package the extension
+      - name: Package it
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          mkdir release
-          (cd vscode && npx --yes @vscode/vsce@4.1.1 package --no-dependencies --out "../release/nibs-vscode-$VERSION.vsix")
-          # The release's notes are this version's section of the changelog.
-          awk -v v="## $VERSION" '$0 == v { on = 1; next } /^## / { on = 0 } on' vscode/CHANGELOG.md > release/NOTES.md
-          (cd release && sha256sum "nibs-vscode-$VERSION.vsix" > SHA256SUMS)
+          case "$PACKAGE" in
+            npm) (cd js && npm pack --pack-destination ../release) ;;
+            vscode) (cd vscode && npx --yes @vscode/vsce@4.1.1 package --no-dependencies --out "../release/nibs-vscode-$VERSION.vsix") ;;
+          esac
+          (cd release && sha256sum nibs-* > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: release
@@ -99,15 +118,17 @@ jobs:
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+          TITLE: ${{ needs.build.outputs.title }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           prerelease=""
           case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
           # A pushed tag already exists; a manual run creates it at this commit.
           if [ "$GITHUB_REF_TYPE" = tag ]; then target="--verify-tag"; else target="--target $GITHUB_SHA"; fi
-          gh release create "vscode/v$VERSION" "release/nibs-vscode-$VERSION.vsix" release/SHA256SUMS \
+          gh release create "$TAG" release/nibs-* release/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" \
-            --title "VS Code extension $VERSION" \
+            --title "$TITLE" \
             --notes-file release/NOTES.md \
             $target $prerelease
 
@@ -117,7 +138,7 @@ jobs:
   upload:
     name: ${{ matrix.store }}
     needs: [build, publish]
-    if: ${{ !cancelled() && (inputs.version || needs.publish.result == 'success') }}
+    if: ${{ !cancelled() && (inputs.version || needs.publish.result == 'success') && !(startsWith(github.ref, 'refs/tags/node/') || inputs.package == 'npm') }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -149,3 +170,38 @@ jobs:
           (cd release && sha256sum --check --ignore-missing SHA256SUMS)
           # The credential lasts minutes and GitHub's token is exchanged once, so it's asked for here.
           npx --yes $PUBLISH --packagePath "release/nibs-vscode-$VERSION.vsix" --skip-duplicate
+
+  # The same for npm, with the release's .tgz. Trusted publishing adds provenance,
+  # which needs package.json's repository to be this one.
+  npm:
+    name: npm
+    needs: [build, publish]
+    if: ${{ !cancelled() && (inputs.version || needs.publish.result == 'success') && (startsWith(github.ref, 'refs/tags/node/') || inputs.package == 'npm') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # GitHub's token for this run, which npm exchanges
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*   # its npm must be 11.5.1 or later, as it has been since Node 24
+          check-latest: true
+          registry-url: https://registry.npmjs.org
+      - name: Publish the released package to npm
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version || needs.build.outputs.version }}
+        run: |
+          case "$VERSION" in
+            *[!0-9A-Za-z.-]*|'') echo "::error::'$VERSION' is no version"; exit 1 ;;
+            *-*) channel=next ;;
+            *) channel=latest ;;
+          esac
+          if npm view "nibs@$VERSION" version >/dev/null 2>&1; then
+            echo "nibs $VERSION is already on npm: not published"
+            exit 0
+          fi
+          gh release download "node/v$VERSION" --repo "$GITHUB_REPOSITORY" --dir release \
+            --pattern "nibs-$VERSION.tgz" --pattern SHA256SUMS
+          (cd release && sha256sum --check --ignore-missing SHA256SUMS)
+          npm publish "./release/nibs-$VERSION.tgz" --tag "$channel"

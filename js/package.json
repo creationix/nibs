@@ -1,6 +1,14 @@
 {
     "name": "nibs",
-    "version": "2.4.0",
+    "version": "2.4.1",
+    "description": "A compact binary format with the shape of JSON, made to be read in place",
+    "license": "MIT",
+    "homepage": "https://nibs.revision.site/",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/creationix/nibs.git",
+        "directory": "js"
+    },
     "author": {
         "name": "Tim Caswell",
         "email": "tim@creationix.com"

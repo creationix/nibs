@@ -50,4 +50,4 @@ Fetch only relevant guides with `curl -fsSL` before the work.
 - `site/lib/` and `site/spec.md` are copies, of `js/` and the README's specification. Change the originals, then run `node scripts/sync-site.mjs`. CI fails if they differ.
 - Tests: `for t in js/tests/test-*.js; do node $t; done` and `npm --prefix vscode test`.
 - The site is mostly text: pinch zoom stays on.
-- To release the extension: set the version in `vscode/package.json`, add its section to `vscode/CHANGELOG.md`, and push the tag `vscode/v<version>`. `.github/workflows/release.yml` publishes it to the Marketplace and Open VSX, by trusted publishing. npm (`node/v*` tags) and lit are published by hand.
+- To release the extension or the npm package: set the version in `vscode/package.json` or `js/package.json`, add its section to the `CHANGELOG.md` beside it, and push the tag `vscode/v<version>` or `node/v<version>`. `.github/workflows/release.yml` publishes to the Marketplace and Open VSX, or to npm, by trusted publishing, with no tokens. The lit package is published by hand.
