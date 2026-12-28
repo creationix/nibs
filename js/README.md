@@ -41,14 +41,34 @@ Decoding turns any memory buffer into a nibs object.
 const decoded = decode(encoded)
 
 // All nibs maps decode to JavaScript objects.
-// It doesn't matter of you used a map or an object when encoding.
+// It doesn't matter if you used a map or an object when encoding.
 // This does mean non-string keys get stringified.
 const hello = decoded.hello
+```
+
+If two keys of a map would become the same string, such as `1` and `"1"`, `decode` throws. Use the `maps` option to keep the keys' types: a map whose keys aren't all strings is then decoded to a `Map`, with its values decoded at once.
+
+```js
+const bytes = encode(new Map([[1, 'a'], ['1', 'b']]))
+decode(bytes, { maps: true }) // Map { 1 => 'a', '1' => 'b' }
 ```
 
 ### Lazy Reading
 
 The JS implementation of nibs takes advantage getter functions to make objects and arrays appear like normal, but only decode when properties are actually read.  It will cache the result as you traverse an object and replace the getter with the decoded value.
+
+### Reading One Value
+
+`decode` visits every entry of a container when it's first read. To read a few values from a large document, `get` follows a path straight through the bytes, and uses the indexes that `optimize` adds to large lists and maps. It returns `undefined` if there's nothing at the path.
+
+```js
+import { get, encode, optimize } from 'nibs'
+
+const bytes = encode(optimize(users))
+get(bytes, [1234, 'name'])
+```
+
+Keys match by type: `1` finds the number, and `"1"` the string.
 
 ### Inspecting Documents
 

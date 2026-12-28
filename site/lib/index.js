@@ -4,6 +4,7 @@ import * as XXHash64 from './xxhash64.js'
 
 export const encode = Nibs.encode
 export const decode = Nibs.decode
+export const get = Nibs.get
 export const optimize = Nibs.optimize
 export const toMap = Nibs.toMap
 export const fromTibs = Tibs.decode

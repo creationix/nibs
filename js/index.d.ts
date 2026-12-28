@@ -2,7 +2,11 @@ declare module "nibs" {
     // Convert a JS object to a nibs binary
     export function encode(val: any): Uint8Array
     // Decode nibs binary to a JS object (with lazy reads)
-    export function decode(buf: Uint8Array): any
+    // With maps, a map whose keys aren't all strings is decoded to a Map
+    export function decode(buf: Uint8Array, options?: { maps?: boolean }): any
+    // Read the value at a path without decoding the containers on the way,
+    // using the document's indexes. Returns undefined if there's nothing there.
+    export function get(buf: Uint8Array, path: any[], options?: { maps?: boolean }): any
     // Look for refs in the object and replace them with nibs refs.
     // Also mark large array/objects to use indexes
     // Returns a new object with the refs and indexes
