@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.5.0
+
+- New `get(bytes, path)` reads one value, using the document's indexes. `decode` visits every entry of each container it reads, indexed or not (#15).
+- `decode` throws when two keys of a map would become the same string, such as `1` and `"1"`. One of them was dropped without an error (#16).
+- `decode(bytes, { maps: true })` decodes a map whose keys aren't all strings to a `Map`, with its keys as they were.
+- `-0` comes back as `-0`, instead of `0`. It's stored as a float.
+
 ## 2.4.2
 
 - Indexed maps of more than 32 KB can be encoded. They threw "There was no winner".

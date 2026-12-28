@@ -472,7 +472,8 @@ function encodeAny(val) {
     const type = typeof (val)
     if (type === "number") {
         // Whole numbers outside the i64 range are floats too: a zigzag integer can't hold them.
-        if (Math.floor(val) !== val || val >= 0x8000000000000000 || val < -0x8000000000000000) {
+        // So is -0, as an integer has no sign to keep.
+        if (Math.floor(val) !== val || val >= 0x8000000000000000 || val < -0x8000000000000000 || Object.is(val, -0)) {
             return encodeFloat(val)
         }
         return encodePair(ZIGZAG, bigzigzagEncode(BigInt(val)))
@@ -526,11 +527,13 @@ function encodeAny(val) {
 
 /**
  * @param {Uint8Array} buf
+ * @param {{maps?:boolean}} options With maps, a map whose keys aren't all
+ *   strings is decoded to a Map, instead of an object that has them as strings.
  * @returns {any}
  */
-export function decode(buf) {
+export function decode(buf, { maps = false } = {}) {
     const data = new DataView(buf.buffer, buf.byteOffset, buf.byteLength)
-    const [value, offset] = decodeAny(data, 0, -1)
+    const [value, offset] = decodeAny(data, 0, { maps })
     if (offset !== data.byteLength) throw new Error("Extra data in intput")
     return value
 }
@@ -605,7 +608,23 @@ function decodePointer(data, offset, width) {
     throw new Error("Invalid width")
 }
 
-/** @typedef {{refs:any[],offset:number}} RefScope */
+/**
+ * What refs point into, once there's a scope around them, and how to decode maps.
+ * @typedef {{maps:boolean,refs?:any[],offset?:number}} RefScope
+ */
+
+/**
+ * @param {DataView} data
+ * @param {RefScope} scope
+ * @param {number} id
+ * @returns {number} where the ref's value starts
+ */
+function refTarget(data, scope, id) {
+    if (!scope.refs) throw new Error("Ref found outside of scope")
+    const { little: width, big: count, newoffset } = decodePair(data, scope.offset)
+    if (id >= count) throw new Error("Ref out of range")
+    return newoffset + Number(count) * width + Number(decodePointer(data, newoffset + id * width, width))
+}
 
 /**
  * @param {DataView} data
@@ -614,13 +633,11 @@ function decodePointer(data, offset, width) {
  * @returns {any}
  */
 function decodeRef(data, scope, id) {
-    let cached = scope.refs[id]
+    let cached = scope.refs?.[id]
     if (cached) return cached.value
+    const alpha = refTarget(data, scope, id)
     scope.refs[id] = cached = {}
-    const { little: width, big: count, newoffset } = decodePair(data, scope.offset)
-    const ptr = decodePointer(data, newoffset + id * width, width)
-    const alpha = newoffset + Number(count) * width + Number(ptr)
-    const [value, omega] = decodeAny(data, alpha, scope)
+    const [value] = decodeAny(data, alpha, scope)
     cached.value = value
     return value
 }
@@ -708,20 +725,27 @@ function decodeArray(data, alpha, omega, scope) {
     return [list, omega]
 }
 
-const lazy = Symbol('lazy')
-
 /**
  * @param {DataView} data
  * @param {number} alpha
  * @param {number} omega
  * @param {RefScope} scope
- * @returns {[Object<string,any>, number]}
+ * @returns {[Object<string,any>|Map<any,any>, number]}
  */
 function decodeMap(data, alpha, omega, scope) {
     const map = {}
+    const start = alpha
+    // The keys that aren't strings, by the string each becomes
+    const others = new Map()
 
     while (alpha < omega) {
         const [key, index] = decodeAny(data, alpha, scope)
+        if (typeof key !== 'string') {
+            if (scope.maps) return decodeToMap(data, start, omega, scope)
+            const name = String(key)
+            if (Object.hasOwn(map, name) && !(others.has(name) && sameKey(others.get(name), key))) throw keyClash(name)
+            others.set(name, key)
+        } else if (others.has(key)) throw keyClash(key)
         Object.defineProperty(map, key, {
             get() {
                 const [value] = decodeAny(data, index, scope)
@@ -742,12 +766,35 @@ function decodeMap(data, alpha, omega, scope) {
     return [map, omega]
 }
 
+/** @param {string} name */
+function keyClash(name) {
+    return new Error(`Two keys of a map are both ${JSON.stringify(name)} as strings: use decode(bytes, { maps: true }) to keep them apart`)
+}
+
 /**
  * @param {DataView} data
  * @param {number} alpha
  * @param {number} omega
  * @param {RefScope} scope
- * @returns {[Object<string,any>, number]}
+ * @returns {[Map<any,any>, number]}
+ */
+function decodeToMap(data, alpha, omega, scope) {
+    const map = new Map()
+    while (alpha < omega) {
+        const [key, index] = decodeAny(data, alpha, scope)
+        map.set(key, decodeAny(data, index, scope)[0])
+        alpha = skip(data, index)
+    }
+    if (alpha !== omega) throw new Error("Extra data in map/trie")
+    return [map, omega]
+}
+
+/**
+ * @param {DataView} data
+ * @param {number} alpha
+ * @param {number} omega
+ * @param {RefScope} scope
+ * @returns {[Object<string,any>|Map<any,any>, number]}
  */
 function decodeTrie(data, alpha, omega, scope) {
     const { little, big, newoffset } = decodePair(data, alpha)
@@ -761,13 +808,14 @@ function decodeTrie(data, alpha, omega, scope) {
  * @param {DataView} data
  * @param {number} alpha
  * @param {number} omega
+ * @param {RefScope} outer
  * @returns {[any, number]}
  */
-function decodeScope(data, alpha, omega) {
+function decodeScope(data, alpha, omega, outer) {
     // Calculate offset after wrapped value
     // This is where the ref index starts with a nibs pair for width/count
     const offset = skip(data, alpha)
-    const [value] = decodeAny(data, alpha, { refs: [], offset })
+    const [value] = decodeAny(data, alpha, { maps: outer.maps, refs: [], offset })
     // Return the wrapped value
     return [value, omega]
 }
@@ -810,9 +858,159 @@ function decodeAny(data, alpha, scope) {
         case TRIE:
             return decodeTrie(data, alpha, alpha + Number(big), scope)
         case SCOPE:
-            return decodeScope(data, alpha, alpha + Number(big))
+            return decodeScope(data, alpha, alpha + Number(big), scope)
     }
     throw new Error("Invalid type")
+}
+
+/**
+ * Read the value at a path, such as ["users", 12, "name"], without decoding
+ * the containers on the way. Indexes are used where the document has them.
+ * Keys match by type, so 1 and "1" are different keys.
+ * @param {Uint8Array} buf
+ * @param {any[]} path
+ * @param {{maps?:boolean}} options as for decode
+ * @returns {any} undefined if there's nothing there
+ */
+export function get(buf, path, { maps = false } = {}) {
+    const data = new DataView(buf.buffer, buf.byteOffset, buf.byteLength)
+    /** @type {RefScope} */
+    let scope = { maps }
+    let offset = 0
+    for (const key of path) {
+        let pair, alpha
+        for (let hops = 0; ; hops++) {
+            pair = decodePair(data, offset)
+            alpha = pair.newoffset
+            if (pair.little === SCOPE) {
+                scope = { maps, refs: [], offset: skip(data, alpha) }
+                offset = alpha
+            } else if (pair.little === REF) {
+                // More refs in a row than there are bytes is a loop
+                if (hops > data.byteLength) throw new Error("Ref points to itself")
+                offset = refTarget(data, scope, Number(pair.big))
+            } else break
+        }
+        const omega = alpha + Number(pair.big)
+        const found = pair.little === LIST || pair.little === ARRAY ? findItem(data, alpha, omega, pair.little, key)
+            : pair.little === MAP || pair.little === TRIE ? findValue(data, alpha, omega, pair.little, key, scope)
+                : undefined
+        if (found === undefined) return undefined
+        offset = found
+    }
+    return decodeAny(data, offset, scope)[0]
+}
+
+/**
+ * @param {DataView} data
+ * @param {number} alpha
+ * @param {number} omega
+ * @param {number} type LIST or ARRAY
+ * @param {any} i
+ * @returns {number|undefined} where item i starts
+ */
+function findItem(data, alpha, omega, type, i) {
+    if (!Number.isSafeInteger(i) || i < 0) return
+    if (type === ARRAY) {
+        const { little: width, big: count, newoffset } = decodePair(data, alpha)
+        if (i >= count) return
+        return newoffset + Number(count) * width + Number(decodePointer(data, newoffset + i * width, width))
+    }
+    while (alpha < omega && i-- > 0) alpha = skip(data, alpha)
+    return alpha < omega ? alpha : undefined
+}
+
+/**
+ * @param {DataView} data
+ * @param {number} alpha
+ * @param {number} omega
+ * @param {number} type MAP or TRIE
+ * @param {any} key
+ * @param {RefScope} scope
+ * @returns {number|undefined} where the key's value starts
+ */
+function findValue(data, alpha, omega, type, key, scope) {
+    if (type === TRIE) {
+        const { little: width, big: count, newoffset } = decodePair(data, alpha)
+        const start = newoffset + Number(count) * width
+        for (const encoded of encodedKeys(data, key, scope)) {
+            const target = walkHamt(data, newoffset, start, width, encoded)
+            if (target === undefined) continue
+            const [found, value] = decodeAny(data, start + target, scope)
+            if (sameKey(found, key)) return value
+        }
+        return
+    }
+    let last
+    while (alpha < omega) {
+        const [found, value] = decodeAny(data, alpha, scope)
+        // Of two equal keys the last one counts, as it does in decode
+        if (sameKey(found, key)) last = value
+        alpha = skip(data, value)
+    }
+    return last
+}
+
+/**
+ * The bytes that a key may have been indexed by: its own, or those of a ref to it.
+ * @param {DataView} data
+ * @param {any} key
+ * @param {RefScope} scope
+ */
+function* encodedKeys(data, key, scope) {
+    yield encode(key)
+    if (!scope.refs) return
+    const { big: count } = decodePair(data, scope.offset)
+    for (let id = 0; id < count; id++) {
+        if (sameKey(decodeRef(data, scope, id), key)) yield encode({ [isRef]: id })
+    }
+}
+
+/**
+ * @param {any} a
+ * @param {any} b
+ * @returns {boolean}
+ */
+function sameKey(a, b) {
+    if (Object.is(a, b)) return true
+    // Integers come back as numbers when they're safe
+    if (typeof a === 'bigint' && typeof b === 'number' || typeof a === 'number' && typeof b === 'bigint') return a == b
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+    const x = encode(a), y = encode(b)
+    return x.length === y.length && x.every((byte, i) => byte === y[i])
+}
+
+/**
+ * Look a key up in a trie's index.
+ * @param {DataView} data
+ * @param {number} offset where the index starts, with its seed
+ * @param {number} end where it ends
+ * @param {number} width bytes in each entry
+ * @param {Uint8Array} encoded
+ * @returns {number|undefined} offset of the key that has this hash, from the end of the index
+ */
+function walkHamt(data, offset, end, width, encoded) {
+    const next = () => {
+        if (offset >= end) throw new Error("Invalid trie index")
+        const word = BigInt(decodePointer(data, offset, width))
+        offset += width
+        return word
+    }
+    let hash = xxh64(encoded, next())
+    const bits = BigInt(width * 8)
+    const power = BigInt(Math.log2(width) + 3)
+    const high = 1n << (bits - 1n)
+    while (true) {
+        const match = 1n << (hash & (bits - 1n))
+        hash >>= power
+        const bitfield = next()
+        if (!(bitfield & match)) return
+        // Skip a pointer for each bit set below this one
+        for (let below = bitfield & (match - 1n); below; below &= below - 1n) offset += width
+        const pointer = next()
+        if (pointer & high) return Number(pointer ^ high)
+        offset += Number(pointer)
+    }
 }
 
 /**
